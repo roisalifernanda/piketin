@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/inter/latin-700.css";
+
+@theme {
+  --color-main: #1E1245;
+  --color-main-light: #2B1B60;
+  --color-main-deep: #140B2E;
+  --color-second: #FF5CA8;
+  --color-second-soft: #FF8BC2;
+  --color-loud: #B8FF1F;
+  --color-loud-soft: #D3FF75;
+  --color-ink: #140B2E;
+  --color-paper: #FFFFFF;
+
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", sans-serif;
+  --font-inter: "Inter", sans-serif;
+}
+
+body {
+  background-color: var(--color-main);
+  color: var(--color-paper);
+  font-family: var(--font-inter);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
+}

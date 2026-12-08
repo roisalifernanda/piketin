@@ -1,0 +1,60 @@
+/* Animation styles - Piketin Maximalism */
+@keyframes piketin-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes piketin-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes piketin-float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+
+.fade-in-card {
+  animation: piketin-fade-in 260ms ease-out both;
+}
+
+.page-fade {
+  animation: piketin-fade-in 200ms ease-out both;
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  animation: piketin-marquee 20s linear infinite;
+}
+
+.sticker-float {
+  animation: piketin-float 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .marquee-track {
+    animation: none;
+  }
+}

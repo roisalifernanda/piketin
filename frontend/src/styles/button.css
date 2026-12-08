@@ -1,0 +1,17 @@
+/* Button styles - Piketin Maximalism */
+.btn-piketin {
+  border: 2.5px solid var(--color-main-deep);
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 0 var(--color-main-deep);
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.btn-piketin:hover:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 2px 2px 0 0 var(--color-main-deep);
+}
+
+.btn-piketin:active:not(:disabled) {
+  transform: translate(4px, 4px);
+  box-shadow: 0 0 0 0 var(--color-main-deep);
+}
