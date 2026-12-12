@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { api } from '../../services/api';
+import { useRefetchOnFocus } from '../../utils/useRefetchOnFocus';
 
 export default function Footer() {
   const [classInfo, setClassInfo] = useState(null);
 
-  useEffect(() => {
-    let active = true;
+  const fetchClassInfo = useCallback(() => {
     api.getPublicAbout()
-      .then((res) => {
-        if (active) setClassInfo(res?.data?.class_setting ?? null);
-      })
+      .then((res) => setClassInfo(res?.data?.class_setting ?? null))
       .catch(() => {});
-    return () => {
-      active = false;
-    };
   }, []);
+
+  useEffect(() => {
+    fetchClassInfo();
+  }, [fetchClassInfo]);
+
+  useRefetchOnFocus(fetchClassInfo);
 
   return (
     <footer className="mt-16 border-t-4 border-main-deep bg-second text-ink">

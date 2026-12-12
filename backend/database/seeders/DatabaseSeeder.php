@@ -16,10 +16,10 @@ class DatabaseSeeder extends Seeder
             AdminSeeder::class,
             StudentSeeder::class,
             ScheduleGroupSeeder::class,
-            DutyLogSeeder::class,
             AnnouncementSeeder::class,
             ClassSettingSeeder::class,
             AboutItemSeeder::class,
+            OrganizationMemberSeeder::class,
         ]);
     }
 }

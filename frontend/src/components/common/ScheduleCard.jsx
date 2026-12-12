@@ -1,5 +1,7 @@
 import { Clock } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import { getInitials } from '../../utils/days';
+import Badge from '../ui/Badge';
 
 const CARD_PALETTES = [
   'bg-second text-ink card-neo',
@@ -7,19 +9,9 @@ const CARD_PALETTES = [
   'bg-loud-soft text-ink card-neo-pink',
   'bg-second-soft text-ink card-neo',
   'bg-main-light text-paper card-neo',
-  'bg-second text-ink card-neo',
 ];
 
 const AVATAR_BG = ['bg-loud text-ink', 'bg-second text-ink', 'bg-main-light text-loud'];
-
-function getInitials(name = '') {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() || '')
-    .join('') || '?';
-}
 
 export default function ScheduleCard({ day, group, members = [], isToday = false, colorIndex = 0, id }) {
   const reduced = useReducedMotion();
@@ -77,9 +69,7 @@ export default function ScheduleCard({ day, group, members = [], isToday = false
                 <span className="truncate font-bold">{member.student_name}</span>
               </div>
 
-              <span className="shrink-0 rounded-full border border-main-deep bg-second px-2.5 py-0.5 text-xs font-extrabold text-ink">
-                {member.job}
-              </span>
+              <Badge status={member.role} showIcon />
             </li>
           ))}
         </ul>

@@ -12,10 +12,14 @@ class AnnouncementController extends Controller
 {
     public function index(): JsonResponse
     {
-        Announcement::query()
+        $expired = Announcement::query()
             ->where('status', 'Aktif')
-            ->whereDate('end_date', '<', now()->toDateString())
+            ->whereDate('end_date', '<', now('Asia/Jakarta')->toDateString())
             ->update(['status' => 'Nonaktif']);
+
+        if ($expired > 0) {
+            PiketinCache::clearAnnouncements();
+        }
 
         $items = Announcement::query()
             ->orderByDesc('created_at')
@@ -33,7 +37,7 @@ class AnnouncementController extends Controller
             'end_date' => ['required', 'date'],
         ]);
 
-        $status = $validated['end_date'] < now()->toDateString() ? 'Nonaktif' : 'Aktif';
+        $status = $validated['end_date'] < now('Asia/Jakarta')->toDateString() ? 'Nonaktif' : 'Aktif';
 
         $announcement = Announcement::create([
             'title' => $validated['title'],
@@ -60,7 +64,7 @@ class AnnouncementController extends Controller
         ]);
 
         $status = $validated['status'] ?? $announcement->status;
-        if ($validated['end_date'] < now()->toDateString()) {
+        if ($validated['end_date'] < now('Asia/Jakarta')->toDateString()) {
             if (($validated['status'] ?? null) === 'Aktif') {
                 return response()->json([
                     'message' => 'Tanggal berakhir sudah lewat. Ubah tanggal berakhir ke hari ini atau setelahnya untuk mengaktifkan.',

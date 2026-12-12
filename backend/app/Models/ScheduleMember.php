@@ -12,7 +12,7 @@ class ScheduleMember extends Model
     protected $fillable = [
         'schedule_group_id',
         'student_id',
-        'job',
+        'role',
     ];
 
     public function group(): BelongsTo

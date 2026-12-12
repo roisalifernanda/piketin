@@ -1,6 +1,6 @@
 import { Calendar } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { MaskReveal } from '../../components/common/AnimatedTitle';
 import MonthFilter from '../../components/common/MonthFilter';
 import Pagination from '../../components/common/Pagination';
@@ -8,43 +8,34 @@ import ErrorMessage from '../../components/feedback/ErrorMessage';
 import Skeleton from '../../components/feedback/Skeleton';
 import Badge from '../../components/ui/Badge';
 import { api } from '../../services/api';
-
-function getCurrentYearMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-}
+import { getWibNowInfo } from '../../utils/days';
+import { useRefetchOnFocus } from '../../utils/useRefetchOnFocus';
 
 export default function History() {
   const [logs, setLogs] = useState([]);
-  const [month, setMonth] = useState(getCurrentYearMonth);
+  const [month, setMonth] = useState(() => getWibNowInfo().yearMonth);
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const reduced = useReducedMotion();
 
-  useEffect(() => {
-    let active = true;
-
-    api.getPublicHistory({ month, page })
+  const fetchHistory = useCallback(() => {
+    return api.getPublicHistory({ month, page })
       .then((res) => {
-        if (active) {
-          setLogs(Array.isArray(res?.data) ? res.data : []);
-          setMeta(res?.meta ?? { current_page: 1, last_page: 1, total: 0 });
-          setError('');
-        }
+        setLogs(Array.isArray(res?.data) ? res.data : []);
+        setMeta(res?.meta ?? { current_page: 1, last_page: 1, total: 0 });
+        setError('');
       })
-      .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, [month, page]);
+
+  useEffect(() => {
+    fetchHistory();
+  }, [fetchHistory]);
+
+  useRefetchOnFocus(fetchHistory);
 
   const handleMonthChange = (value) => {
     setLoading(true);
@@ -101,15 +92,15 @@ export default function History() {
                   idx % 2 === 0 ? 'card-neo bg-main-light text-paper' : 'card-neo-pink bg-main-light text-paper'
                 }`}
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="inline-flex items-center gap-1.5 rounded-lg border-2 border-main-deep bg-second px-2.5 py-0.5 text-xs font-extrabold text-ink">
                       <Calendar className="h-3.5 w-3.5" />
                       {log.duty_date}
                     </span>
                     <h3 className="text-lg font-extrabold text-paper">{log.student_name}</h3>
+                    <Badge status={log.role} showIcon />
                   </div>
-                  <p className="text-sm font-medium text-paper/85">{log.task}</p>
                   {log.note && (
                     <p className="text-xs font-medium text-loud">Catatan: {log.note}</p>
                   )}

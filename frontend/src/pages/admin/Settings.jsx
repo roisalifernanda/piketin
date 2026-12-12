@@ -28,9 +28,10 @@ export default function Settings() {
   const [savingClass, setSavingClass] = useState(false);
 
   const [rules, setRules] = useState([]);
-  const [contacts, setContacts] = useState([]);
   const [newRule, setNewRule] = useState('');
-  const [newContact, setNewContact] = useState({ text: '', role: '' });
+
+  const [organization, setOrganization] = useState([]);
+  const [savingOrg, setSavingOrg] = useState(false);
 
   const applySettings = (d) => {
     setDisplayName(d?.admin?.display_name ?? '');
@@ -39,7 +40,11 @@ export default function Settings() {
       school_year: d?.class_setting?.school_year ?? '',
     });
     setRules(d?.rules ?? []);
-    setContacts(d?.contacts ?? []);
+    setOrganization(
+      Array.isArray(d?.organization)
+        ? d.organization.map((item) => ({ ...item, name: item.name ?? '' }))
+        : []
+    );
   };
 
   const loadSettings = async () => {
@@ -117,6 +122,34 @@ export default function Settings() {
     }
   };
 
+  const handleOrgNameChange = (positionKey, value) => {
+    setOrganization((prev) =>
+      prev.map((item) => (item.position_key === positionKey ? { ...item, name: value } : item))
+    );
+  };
+
+  const handleOrgSave = async (e) => {
+    e.preventDefault();
+    setSavingOrg(true);
+    try {
+      const payload = organization.map((item) => ({
+        position_key: item.position_key,
+        name: item.name ?? '',
+      }));
+      const res = await api.updateOrganization(payload);
+      setOrganization(
+        Array.isArray(res?.data)
+          ? res.data.map((item) => ({ ...item, name: item.name ?? '' }))
+          : organization
+      );
+      flash(res.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSavingOrg(false);
+    }
+  };
+
   const handleAddRule = async (e) => {
     e.preventDefault();
     try {
@@ -129,28 +162,11 @@ export default function Settings() {
     }
   };
 
-  const handleAddContact = async (e) => {
-    e.preventDefault();
-    try {
-      await api.createAboutItem({
-        type: 'kontak',
-        text: newContact.text,
-        role: newContact.role,
-        sort_order: contacts.length + 1,
-      });
-      setNewContact({ text: '', role: '' });
-      await loadSettings();
-      flash('Kontak pengurus ditambahkan.');
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const handleDeleteAbout = async (id) => {
+  const handleDeleteRule = async (id) => {
     try {
       await api.deleteAboutItem(id);
       await loadSettings();
-      flash('Data halaman Tentang dihapus.');
+      flash('Aturan piket dihapus.');
     } catch (err) {
       setError(err.message);
     }
@@ -247,7 +263,7 @@ export default function Settings() {
                 <span>{r.text}</span>
                 <button
                   type="button"
-                  onClick={() => handleDeleteAbout(r.id)}
+                  onClick={() => handleDeleteRule(r.id)}
                   aria-label="Hapus aturan"
                   className="rounded p-1 text-second hover:bg-red-500 hover:text-white cursor-pointer"
                 >
@@ -273,43 +289,30 @@ export default function Settings() {
       </div>
 
       <Card>
-        <h2 className="mb-4 text-lg font-bold">Kontak Pengurus Kelas (Halaman Tentang)</h2>
-        <div className="mb-4 grid gap-2 sm:grid-cols-2">
-          {contacts.map((c) => (
-            <div key={c.id} className="flex items-center justify-between rounded-xl border-2 border-main-deep bg-main px-3.5 py-2.5 text-sm text-paper">
-              <div>
-                <span className="font-semibold">{c.text}</span>{' '}
-                <span className="text-loud">({c.role})</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleDeleteAbout(c.id)}
-                aria-label="Hapus kontak"
-                className="rounded p-1 text-second hover:bg-red-500 hover:text-white cursor-pointer"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          ))}
+        <div className="mb-4">
+          <h2 className="text-lg font-bold">Struktur Organisasi (Halaman Tentang)</h2>
+          <p className="text-xs text-paper/75">
+            Isi nama untuk 8 posisi tetap. Kosongkan jika posisi belum diisi.
+          </p>
         </div>
-        <form onSubmit={handleAddContact} className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={newContact.text}
-            onChange={(e) => setNewContact({ ...newContact, text: e.target.value })}
-            placeholder="Nama pengurus"
-            required
-            className="flex-1 rounded-xl border-2 border-main-deep bg-main px-3 py-2 text-sm text-paper placeholder:text-paper/45 focus:outline-none focus:ring-2 focus:ring-loud"
-          />
-          <input
-            value={newContact.role}
-            onChange={(e) => setNewContact({ ...newContact, role: e.target.value })}
-            placeholder="Peran (contoh: Ketua Kelas)"
-            required
-            className="flex-1 rounded-xl border-2 border-main-deep bg-main px-3 py-2 text-sm text-paper placeholder:text-paper/45 focus:outline-none focus:ring-2 focus:ring-loud"
-          />
-          <Button type="submit">
-            <Plus className="h-4 w-4" />
-            Tambah Kontak
+
+        <form onSubmit={handleOrgSave} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {organization.map((item) => (
+              <Input
+                key={item.position_key}
+                id={`org-${item.position_key}`}
+                label={item.position_label}
+                value={item.name}
+                onChange={(e) => handleOrgNameChange(item.position_key, e.target.value)}
+                placeholder="Belum diisi"
+                maxLength={120}
+              />
+            ))}
+          </div>
+
+          <Button type="submit" loading={savingOrg}>
+            Simpan Struktur Organisasi
           </Button>
         </form>
       </Card>

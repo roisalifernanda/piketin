@@ -1,6 +1,5 @@
-import { Pencil, RefreshCw } from 'lucide-react';
+import { Calendar, Pencil } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import MonthFilter from '../../components/common/MonthFilter';
 import Pagination from '../../components/common/Pagination';
 import SearchBar from '../../components/common/SearchBar';
 import ErrorMessage from '../../components/feedback/ErrorMessage';
@@ -12,10 +11,11 @@ import Input from '../../components/ui/Input';
 import Select from '../../components/ui/Select';
 import Table from '../../components/ui/Table';
 import { api } from '../../services/api';
+import { getDefaultAdminHistoryDate } from '../../utils/days';
 
 export default function ManageHistory() {
   const [logs, setLogs] = useState([]);
-  const [month, setMonth] = useState('');
+  const [date, setDate] = useState(getDefaultAdminHistoryDate);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
@@ -23,14 +23,13 @@ export default function ManageHistory() {
   const [error, setError] = useState('');
 
   const [editing, setEditing] = useState(null);
-  const [status, setStatus] = useState('Belum piket');
+  const [status, setStatus] = useState('Belum diabsen');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
-  const [syncing, setSyncing] = useState(false);
 
   const loadLogs = useCallback(async () => {
     try {
-      const res = await api.getAdminHistory({ month, search, page });
+      const res = await api.getAdminHistory({ date, search, page });
       setLogs(Array.isArray(res?.data) ? res.data : []);
       setMeta(res?.meta ?? { current_page: 1, last_page: 1, total: 0 });
       setError('');
@@ -39,11 +38,11 @@ export default function ManageHistory() {
     } finally {
       setLoading(false);
     }
-  }, [month, search, page]);
+  }, [date, search, page]);
 
   useEffect(() => {
     let active = true;
-    api.getAdminHistory({ month, search, page })
+    api.getAdminHistory({ date, search, page })
       .then((res) => {
         if (active) {
           setLogs(Array.isArray(res?.data) ? res.data : []);
@@ -60,11 +59,19 @@ export default function ManageHistory() {
     return () => {
       active = false;
     };
-  }, [month, search, page]);
+  }, [date, search, page]);
 
-  const handleMonthChange = (val) => {
+  useEffect(() => {
+    const onUpdated = () => {
+      loadLogs();
+    };
+    window.addEventListener('piketin:duty-log-updated', onUpdated);
+    return () => window.removeEventListener('piketin:duty-log-updated', onUpdated);
+  }, [loadLogs]);
+
+  const handleDateChange = (val) => {
     setLoading(true);
-    setMonth(val);
+    setDate(val);
     setPage(1);
   };
 
@@ -100,30 +107,13 @@ export default function ManageHistory() {
     }
   };
 
-  const handleGenerateToday = async () => {
-    setSyncing(true);
-    setError('');
-    try {
-      await api.generateTodayLogs();
-      await loadLogs();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   return (
     <div className="page-fade space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-paper">Riwayat Piket (Admin)</h1>
-          <p className="text-sm text-paper/75">Ubah status piket harian dan tulis catatan jika perlu.</p>
-        </div>
-        <Button variant="secondary" onClick={handleGenerateToday} loading={syncing}>
-          <RefreshCw className="h-4 w-4" />
-          Buat Riwayat Hari Ini
-        </Button>
+      <div>
+        <h1 className="text-2xl font-bold text-paper">Riwayat Piket (Admin)</h1>
+        <p className="text-sm text-paper/75">
+          Catatan piket harian otomatis dibuat saat jam piket mulai. Ubah status dan tulis catatan jika perlu.
+        </p>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -133,7 +123,26 @@ export default function ManageHistory() {
           placeholder="Cari nama siswa..."
           className="sm:max-w-xs"
         />
-        <MonthFilter value={month} onChange={handleMonthChange} />
+
+        <div className="flex items-center gap-2">
+          <Calendar className="h-4 w-4 shrink-0 text-loud" />
+          <input
+            type="date"
+            value={date}
+            onChange={(e) => handleDateChange(e.target.value)}
+            aria-label="Filter tanggal"
+            className="rounded-xl border-2 border-main-deep bg-main-light px-3 py-2 text-sm text-paper focus:outline-none focus:ring-2 focus:ring-loud"
+          />
+          {date && (
+            <button
+              type="button"
+              onClick={() => handleDateChange('')}
+              className="rounded-xl border-2 border-main-deep bg-second px-3 py-2 text-xs font-bold text-ink hover:bg-second-soft cursor-pointer"
+            >
+              Semua
+            </button>
+          )}
+        </div>
       </div>
 
       <ErrorMessage message={error} />
@@ -143,17 +152,19 @@ export default function ManageHistory() {
       ) : (
         <>
           <Table
-            columns={['Tanggal', 'Nama Siswa', 'Tugas', 'Status', 'Catatan', 'Aksi']}
-            emptyMessage="Belum ada riwayat piket."
+            columns={['Tanggal', 'Siswa', 'Jabatan', 'Status', 'Catatan', 'Aksi']}
+            emptyMessage="Belum ada riwayat piket pada tanggal ini."
           >
             {logs.length > 0 &&
               logs.map((log) => (
                 <tr key={log.id} className="hover:bg-main/40">
                   <td className="whitespace-nowrap px-4 py-3 font-medium">{log.duty_date}</td>
                   <td className="whitespace-nowrap px-4 py-3 font-semibold">{log.student_name}</td>
-                  <td className="px-4 py-3">{log.task}</td>
                   <td className="whitespace-nowrap px-4 py-3">
-                    <Badge status={log.status} />
+                    <Badge status={log.role} showIcon />
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <Badge status={log.status} showIcon />
                   </td>
                   <td className="px-4 py-3 text-paper/75">{log.note || '-'}</td>
                   <td className="whitespace-nowrap px-4 py-3">
@@ -179,7 +190,7 @@ export default function ManageHistory() {
           <form onSubmit={handleSave} className="space-y-4">
             <div className="rounded-xl border-2 border-main-deep bg-main px-3.5 py-2.5 text-sm">
               <p className="font-semibold text-paper">{editing.student_name}</p>
-              <p className="text-paper/75">{editing.duty_date} &middot; {editing.task}</p>
+              <p className="text-paper/75">{editing.duty_date} &middot; {editing.role}</p>
             </div>
 
             <Select
@@ -188,8 +199,9 @@ export default function ManageHistory() {
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             >
-              <option value="Belum piket">Belum piket</option>
+              <option value="Belum diabsen">Belum diabsen</option>
               <option value="Sudah piket">Sudah piket</option>
+              <option value="Tidak piket">Tidak piket</option>
               <option value="Izin">Izin</option>
             </Select>
 

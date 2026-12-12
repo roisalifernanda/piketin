@@ -2,6 +2,7 @@ import { Menu } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { api } from '../../services/api';
+import AdminReminderPopup from '../feedback/AdminReminderPopup';
 import ProgressBar from '../feedback/ProgressBar';
 import Sidebar from './Sidebar';
 
@@ -73,6 +74,7 @@ export default function AdminLayout() {
           <Outlet context={{ admin, setAdmin }} />
         </main>
       </div>
+      <AdminReminderPopup />
     </div>
   );
 }

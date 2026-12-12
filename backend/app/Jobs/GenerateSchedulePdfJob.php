@@ -19,9 +19,11 @@ class GenerateSchedulePdfJob implements ShouldQueue
     {
         $groups = ScheduleGroup::query()
             ->where('status', 'Aktif')
+            ->whereIn('day', ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'])
             ->with(['members' => function ($q) {
                 $q->whereHas('student', fn ($sq) => $sq->where('status', 'Aktif'))
                     ->with('student:id,absent_number,name,status')
+                    ->orderByRaw("CASE role WHEN 'Ketua' THEN 1 ELSE 2 END")
                     ->orderBy('id');
             }])
             ->orderByRaw(ScheduleGroup::DAY_ORDER_SQL)
@@ -32,7 +34,7 @@ class GenerateSchedulePdfJob implements ShouldQueue
         $pdf = Pdf::loadView('pdf.schedules', [
             'groups' => $groups,
             'classSetting' => $classSetting,
-        ]);
+        ])->setPaper('a4', 'portrait');
 
         Storage::disk('local')->put(self::STORAGE_PATH, $pdf->output());
     }

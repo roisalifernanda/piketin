@@ -79,6 +79,7 @@ export default function ManageSchedule() {
       setDeleteTarget(null);
       await loadData(dayFilter, page);
     } catch (err) {
+      setDeleteTarget(null);
       setError(err.message);
     } finally {
       setDeleting(false);
@@ -91,7 +92,7 @@ export default function ManageSchedule() {
         <div>
           <h1 className="text-2xl font-bold text-paper">Kelola Jadwal Kelompok</h1>
           <p className="text-sm text-paper/75">
-            Atur kelompok piket harian Senin sampai Sabtu. Satu baris menampilkan satu anggota.
+            Atur kelompok piket harian Senin sampai Jumat. Satu baris menampilkan satu anggota.
           </p>
         </div>
         <Button onClick={() => navigate('/admin/jadwal/tambah')}>
@@ -100,7 +101,6 @@ export default function ManageSchedule() {
         </Button>
       </div>
 
-      {/* Filter hari: Semua, Senin sampai Sabtu */}
       <div className="flex flex-wrap gap-2">
         {DAY_FILTERS.map((day) => {
           const active = dayFilter === day;
@@ -128,7 +128,7 @@ export default function ManageSchedule() {
       ) : (
         <>
           <Table
-            columns={['Hari', 'Siswa', 'Job', 'Jam', 'Status', 'Aksi']}
+            columns={['Hari', 'Siswa', 'Jabatan', 'Jam', 'Status', 'Aksi']}
             emptyMessage="Belum ada anggota jadwal pada hari ini."
           >
             {rows.length > 0 &&
@@ -138,7 +138,9 @@ export default function ManageSchedule() {
                   <td className="whitespace-nowrap px-4 py-3 font-medium">
                     {item.absent_number}. {item.student_name}
                   </td>
-                  <td className="px-4 py-3">{item.job}</td>
+                  <td className="whitespace-nowrap px-4 py-3">
+                    <Badge status={item.role} showIcon />
+                  </td>
                   <td className="whitespace-nowrap px-4 py-3">{item.duty_time}</td>
                   <td className="whitespace-nowrap px-4 py-3">
                     <Badge status={item.status} />

@@ -22,6 +22,7 @@ export default function Login() {
 
     try {
       await api.login({ username, password });
+      sessionStorage.removeItem('piketin_admin_reminder_dismissed');
       navigate('/admin/jadwal', { replace: true });
     } catch (err) {
       setError(err.message);

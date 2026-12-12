@@ -39,8 +39,8 @@ Route::prefix('admin')->middleware('auth:admin')->group(function () {
     Route::delete('/students/{student}', [StudentController::class, 'destroy']);
 
     Route::get('/duty-logs', [DutyLogController::class, 'index']);
+    Route::get('/duty-logs/reminders', [DutyLogController::class, 'reminders']);
     Route::put('/duty-logs/{dutyLog}', [DutyLogController::class, 'update']);
-    Route::post('/duty-logs/generate-today', [DutyLogController::class, 'generateToday']);
 
     Route::get('/announcements', [AnnouncementController::class, 'index']);
     Route::post('/announcements', [AnnouncementController::class, 'store']);
@@ -50,6 +50,7 @@ Route::prefix('admin')->middleware('auth:admin')->group(function () {
     Route::get('/settings', [SettingController::class, 'index']);
     Route::put('/settings/profile', [SettingController::class, 'updateProfile']);
     Route::put('/settings/class', [SettingController::class, 'updateClass']);
+    Route::put('/settings/organization', [SettingController::class, 'updateOrganization']);
     Route::post('/about-items', [SettingController::class, 'storeAboutItem']);
     Route::put('/about-items/{aboutItem}', [SettingController::class, 'updateAboutItem']);
     Route::delete('/about-items/{aboutItem}', [SettingController::class, 'destroyAboutItem']);
