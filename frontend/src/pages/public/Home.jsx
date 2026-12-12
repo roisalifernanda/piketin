@@ -1,13 +1,15 @@
-import { ArrowRight, Sparkles } from 'lucide-react';
-import { motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { ArrowRight, CalendarOff, Plus, Sparkles } from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { MaskReveal, ScrambleText } from '../../components/common/AnimatedTitle';
 import ErrorMessage from '../../components/feedback/ErrorMessage';
 import Skeleton from '../../components/feedback/Skeleton';
+import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { api } from '../../services/api';
-import { DAYS, getTodayDayName } from '../../utils/days';
+import { DAYS, getInitials, getWibNowInfo } from '../../utils/days';
+import { useRefetchOnFocus } from '../../utils/useRefetchOnFocus';
 
 const KEYWORDS = ['rapi', 'bersih', 'tepat waktu'];
 const MARQUEE_TEXT = 'PIKET TEPAT WAKTU • KELAS BERSIH BARENG • CEK GILIRAN HARI INI • NO MALES-MALES • ';
@@ -44,54 +46,71 @@ function useTypingKeyword() {
 }
 
 const WEEK_STYLES = [
-  'bg-second text-ink card-neo md:col-span-2',
-  'bg-loud text-ink card-neo-pink md:col-span-1',
-  'bg-main-light text-paper card-neo md:col-span-1',
-  'bg-second-soft text-ink card-neo md:col-span-2',
-  'bg-main-light text-paper card-neo-pink md:col-span-2',
-  'bg-loud-soft text-ink card-neo-pink md:col-span-1',
+  'bg-second text-ink card-neo',
+  'bg-main-light text-paper card-neo-pink',
+  'bg-loud-soft text-ink card-neo-pink',
+  'bg-second-soft text-ink card-neo',
+  'bg-main-light text-paper card-neo',
 ];
 
-function formatMemberPreview(members) {
-  if (members.length === 0) return 'Belum ada anggota.';
-  const firstThree = members.slice(0, 3).map((m) => m.student_name).join(', ');
-  const extra = members.length - 3;
-  return extra > 0 ? `${firstThree}, +${extra} lainnya` : firstThree;
+const AVATAR_BG = ['bg-loud text-ink', 'bg-second text-ink', 'bg-main-light text-loud'];
+
+function sortKetuaFirst(members) {
+  return [...members].sort((a, b) => {
+    if (a.role === b.role) return 0;
+    return a.role === 'Ketua' ? -1 : 1;
+  });
 }
+
+const FAQ_ITEMS = [
+  {
+    question: 'Bagaimana cara melihat jadwal?',
+    answer: 'Buka menu Jadwal dan cari namamu untuk tahu kelompok dan jabatan piket.',
+  },
+  {
+    question: 'Bagaimana cara cek giliran hari ini?',
+    answer: 'Lihat kartu menyala untuk tahu kelompok yang bertugas hari ini.',
+  },
+  {
+    question: 'Bagaimana cara piket dan pencatatannya?',
+    answer: 'Jalankan piket tepat waktu, lalu pengurus mencatatnya di Riwayat.',
+  },
+];
 
 export default function Home() {
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const todayName = getTodayDayName();
+  const [openFaq, setOpenFaq] = useState(0);
+  const wib = getWibNowInfo();
+  const todayName = wib.dayName;
+  const holidayDay = wib.shortDay === 'Sat' ? 'Sabtu' : 'Minggu';
   const typedWord = useTypingKeyword();
   const reduced = useReducedMotion();
   const { scrollY } = useScroll();
   const stickerY = useTransform(scrollY, [0, 500], [0, reduced ? 0 : -28]);
 
-  useEffect(() => {
-    let active = true;
-    api.getPublicSchedules()
+  const fetchSchedules = useCallback(() => {
+    return api.getPublicSchedules()
       .then((res) => {
-        if (active) setGroups(Array.isArray(res?.data) ? res.data : []);
+        setGroups(Array.isArray(res?.data) ? res.data : []);
+        setError('');
       })
-      .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
-  const todayGroup = groups.find((g) => g.day === todayName) || null;
-  const todayMembers = todayGroup?.members ?? [];
+  useEffect(() => {
+    fetchSchedules();
+  }, [fetchSchedules]);
+
+  useRefetchOnFocus(fetchSchedules);
+
+  const todayGroup = todayName ? groups.find((g) => g.day === todayName) || null : null;
+  const todayMembers = sortKetuaFirst(todayGroup?.members ?? []);
 
   return (
     <div className="page-fade space-y-14">
-      {/* HERO 2 KOLOM + GILIRAN HARI INI */}
       <section className="relative grid items-center gap-8 rounded-3xl border-3 border-main-deep bg-main-light p-6 shadow-[8px_8px_0_0_#FF5CA8] sm:p-10 lg:grid-cols-12">
         <motion.img
           src="/assets/images/sticker-star.svg"
@@ -135,14 +154,14 @@ export default function Home() {
             </Link>
           </div>
 
-          {/* Kartu kecil Giliran Hari Ini menempel di hero */}
+          {/* Kartu kecil Giliran Hari Ini / Libur */}
           <div className="card-neo bg-loud p-4 text-ink">
-            <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-base font-extrabold uppercase tracking-wide">
-                <ScrambleText text="Giliran Hari Ini" />
+                <ScrambleText text={wib.isWeekend ? 'Libur' : 'Giliran Hari Ini'} />
               </h2>
-              <span className="rounded-full border-2 border-main-deep bg-main px-2.5 py-0.5 text-xs font-bold text-paper">
-                {todayGroup ? `${todayGroup.group_name} (${todayGroup.duty_time})` : todayName || 'Libur'}
+              <span className="inline-block rotate-3 rounded-xl border-2 border-main-deep bg-second px-3 py-1 font-display text-xs font-extrabold uppercase tracking-wider text-ink shadow-[3px_3px_0_0_#140B2E]">
+                {todayName || holidayDay}
               </span>
             </div>
 
@@ -150,8 +169,10 @@ export default function Home() {
 
             {loading ? (
               <Skeleton rows={1} />
-            ) : !todayName ? (
-              <p className="text-sm font-semibold">Hari Minggu libur piket. Selamat istirahat!</p>
+            ) : wib.isWeekend ? (
+              <p className="text-sm font-bold">
+                Hari {holidayDay} libur piket. Nikmati akhir pekanmu!
+              </p>
             ) : todayMembers.length === 0 ? (
               <p className="text-sm font-semibold">Belum ada anggota piket hari {todayName}.</p>
             ) : (
@@ -159,9 +180,10 @@ export default function Home() {
                 {todayMembers.map((member) => (
                   <div
                     key={member.id}
-                    className="rounded-xl border-2 border-main-deep bg-main px-3 py-1.5 text-xs font-bold text-paper"
+                    className="flex items-center gap-2 rounded-xl border-2 border-main-deep bg-main px-3 py-1.5 text-xs font-bold text-paper"
                   >
-                    {member.student_name} &middot; <span className="text-loud">{member.job}</span>
+                    <span>{member.student_name}</span>
+                    <Badge status={member.role} />
                   </div>
                 ))}
               </div>
@@ -194,7 +216,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* PITA TEKS BERJALAN */}
       <section aria-label="Pita info" className="-mx-4 overflow-hidden border-y-4 border-main-deep bg-loud py-3 text-ink sm:-mx-6">
         <div className="marquee-track font-display text-base font-extrabold tracking-wide sm:text-lg">
           <span>{MARQUEE_TEXT}</span>
@@ -203,10 +224,10 @@ export default function Home() {
         </div>
       </section>
 
-      {/* JADWAL MINGGU INI (ringkas: jumlah anggota + 3 nama +N lainnya) */}
+      {/* JADWAL MINGGU INI: 3 kolom desktop, 2 tablet, 1 HP, tinggi sama semua, 5 hari + kotak Libur */}
       <section className="space-y-5">
         <div className="flex items-end justify-between gap-4">
-          <MaskReveal className="text-3xl font-extrabold text-paper">
+          <MaskReveal underline className="text-3xl font-extrabold text-paper">
             Jadwal Minggu Ini
           </MaskReveal>
           <Link to="/jadwal" className="text-sm font-bold text-loud underline">
@@ -217,67 +238,148 @@ export default function Home() {
         {loading ? (
           <Skeleton rows={3} />
         ) : (
-          <div className="grid gap-5 md:grid-cols-3">
+          <div className="grid auto-rows-fr grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {DAYS.map((day, idx) => {
               const group = groups.find((g) => g.day === day);
-              const members = group?.members ?? [];
+              const members = sortKetuaFirst(group?.members ?? []);
               const isToday = day === todayName;
+              const cardStyle = isToday
+                ? 'bg-loud text-ink card-neo today-pulse'
+                : WEEK_STYLES[idx % WEEK_STYLES.length];
+
               return (
                 <motion.div
                   key={day}
                   initial={reduced ? false : { opacity: 0, y: 18, scale: 0.96 }}
                   whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: true, amount: 0.2 }}
+                  viewport={{ once: true, amount: 0.15 }}
                   transition={{ type: 'spring', stiffness: 260, damping: 18, delay: idx * 0.04 }}
-                  className={`card-hover p-5 ${WEEK_STYLES[idx % WEEK_STYLES.length]}`}
+                  className={`card-hover flex h-full flex-col p-5 ${cardStyle}`}
                 >
-                  <div className="mb-3 flex items-center justify-between gap-2">
-                    <h3 className="text-2xl font-extrabold">{day}</h3>
-                    {isToday ? (
-                      <span className="rounded-full border-2 border-main-deep bg-main px-2.5 py-0.5 text-xs font-extrabold text-loud">
-                        HARI INI
+                  <div className="mb-4 flex items-center justify-between gap-2 border-b-2 border-main-deep/25 pb-3">
+                    <span className="inline-block -rotate-2 rounded-xl border-2 border-main-deep bg-main px-3 py-1 font-display text-xl font-extrabold text-paper shadow-[3px_3px_0_0_#140B2E]">
+                      {day}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      {isToday && (
+                        <span className="rounded-full border-2 border-main-deep bg-second px-2.5 py-1 text-xs font-extrabold text-ink">
+                          HARI INI
+                        </span>
+                      )}
+                      <span className="rounded-full border-2 border-main-deep bg-main px-3 py-1 text-xs font-extrabold text-loud whitespace-nowrap">
+                        {members.length} anggota
                       </span>
-                    ) : (
-                      <span className="text-xs font-bold opacity-85">{members.length} anggota</span>
-                    )}
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold leading-relaxed">
-                    {formatMemberPreview(members)}
-                  </p>
+
+                  {members.length === 0 ? (
+                    <p className="text-sm font-medium opacity-75">Belum ada anggota piket.</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {members.map((member, mIdx) => (
+                        <li
+                          key={member.id}
+                          className="flex items-center justify-between gap-2 rounded-xl border-2 border-main-deep bg-main px-3 py-2 text-paper"
+                        >
+                          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                            <span
+                              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 border-main-deep font-display text-[11px] font-extrabold ${AVATAR_BG[mIdx % AVATAR_BG.length]}`}
+                            >
+                              {getInitials(member.student_name)}
+                            </span>
+                            <span className="min-w-0 break-words text-xs font-bold leading-snug sm:text-sm">
+                              {member.student_name}
+                            </span>
+                          </div>
+
+                          <Badge status={member.role} showIcon className="shrink-0" />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </motion.div>
               );
             })}
+
+            {/* Kotak ke-6: Kartu dekoratif Sabtu & Minggu Libur */}
+            <motion.div
+              initial={reduced ? false : { opacity: 0, y: 18, scale: 0.96 }}
+              whileInView={{ opacity: 1, y: 0, scale: 1 }}
+              viewport={{ once: true, amount: 0.15 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 18, delay: 0.2 }}
+              className="card-neo-pink card-hover flex h-full flex-col justify-between bg-main-light p-5 text-paper"
+            >
+              <div className="mb-4 flex items-center justify-between gap-2 border-b-2 border-main-deep/40 pb-3">
+                <span className="inline-block -rotate-2 rounded-xl border-2 border-main-deep bg-second px-3 py-1 font-display text-xl font-extrabold text-ink shadow-[3px_3px_0_0_#140B2E]">
+                  Sabtu &amp; Minggu
+                </span>
+                <span className="rounded-full border-2 border-main-deep bg-main px-3 py-1 text-xs font-extrabold text-loud">
+                  Libur
+                </span>
+              </div>
+
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-loud/60 bg-main p-6 text-center">
+                <CalendarOff className="h-10 w-10 text-loud" />
+                <p className="font-display text-lg font-extrabold text-paper">
+                  Sabtu dan Minggu: Libur
+                </p>
+                <p className="text-xs leading-relaxed text-paper/75">
+                  Tidak ada jadwal piket di akhir pekan. Istirahat yang cukup untuk hari Senin!
+                </p>
+              </div>
+            </motion.div>
           </div>
         )}
       </section>
 
-      {/* CARA PAKAI */}
-      <section className="space-y-5">
-        <MaskReveal className="text-3xl font-extrabold text-paper">
-          Cara Pakai
+      <section className="space-y-6">
+        <MaskReveal underline className="text-3xl font-extrabold text-paper">
+          Pertanyaan yang Sering Ditanya (FAQ)
         </MaskReveal>
 
-        <div className="grid gap-5 md:grid-cols-3">
-          {[
-            { num: '01', title: 'Lihat Jadwal', desc: 'Buka menu Jadwal dan cari namamu untuk tahu kelompok dan tugas piket.', bg: 'bg-main-light text-paper card-neo' },
-            { num: '02', title: 'Cek Giliran', desc: 'Lihat kartu menyala untuk tahu kelompok yang bertugas hari ini.', bg: 'bg-second text-ink card-neo' },
-            { num: '03', title: 'Piket & Tercatat', desc: 'Jalankan tugas tepat waktu, lalu pengurus mencatatnya di Riwayat.', bg: 'bg-loud text-ink card-neo-pink' },
-          ].map((step, idx) => (
-            <motion.div
-              key={step.num}
-              initial={reduced ? false : { opacity: 0, y: 18 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ type: 'spring', stiffness: 250, damping: 18, delay: idx * 0.06 }}
-              className={`card-hover relative p-6 ${step.bg}`}
-            >
-              <span className="font-display text-5xl font-extrabold leading-none opacity-90">
-                {step.num}
-              </span>
-              <h3 className="mt-3 text-xl font-extrabold">{step.title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed opacity-90">{step.desc}</p>
-            </motion.div>
-          ))}
+        <div className="divide-y-3 divide-main-deep border-y-3 border-main-deep">
+          {FAQ_ITEMS.map((item, idx) => {
+            const isOpen = openFaq === idx;
+            return (
+              <div key={item.question} className="py-1">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`faq-panel-${idx}`}
+                  onClick={() => setOpenFaq(isOpen ? null : idx)}
+                  className="flex w-full items-center justify-between gap-4 py-4 text-left font-display text-lg font-extrabold text-paper transition-colors hover:text-loud focus:outline-none focus-visible:ring-2 focus-visible:ring-loud sm:text-xl cursor-pointer"
+                >
+                  <span>{item.question}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-main-deep transition-transform duration-200 ${
+                      isOpen ? 'rotate-45 bg-loud text-ink' : 'bg-main-light text-loud'
+                    }`}
+                  >
+                    <Plus className="h-5 w-5" />
+                  </span>
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div
+                      id={`faq-panel-${idx}`}
+                      initial={reduced ? false : { height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={reduced ? undefined : { height: 0, opacity: 0 }}
+                      transition={{ duration: reduced ? 0 : 0.22, ease: 'easeOut' }}
+                      className="overflow-hidden"
+                    >
+                      <p className="pb-5 pr-12 text-sm leading-relaxed text-paper/85 sm:text-base">
+                        {item.answer}
+                      </p>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            );
+          })}
         </div>
       </section>
     </div>

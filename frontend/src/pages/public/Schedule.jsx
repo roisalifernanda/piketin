@@ -1,5 +1,5 @@
 import { CalendarCheck, Download } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { MaskReveal } from '../../components/common/AnimatedTitle';
 import ScheduleCard from '../../components/common/ScheduleCard';
 import SearchBar from '../../components/common/SearchBar';
@@ -8,6 +8,7 @@ import Skeleton from '../../components/feedback/Skeleton';
 import Button from '../../components/ui/Button';
 import { api } from '../../services/api';
 import { DAYS, getTodayDayName } from '../../utils/days';
+import { useRefetchOnFocus } from '../../utils/useRefetchOnFocus';
 
 export default function Schedule() {
   const [groups, setGroups] = useState([]);
@@ -16,22 +17,21 @@ export default function Schedule() {
   const [error, setError] = useState('');
   const todayName = getTodayDayName();
 
-  useEffect(() => {
-    let active = true;
-    api.getPublicSchedules()
+  const fetchSchedules = useCallback(() => {
+    return api.getPublicSchedules()
       .then((res) => {
-        if (active) setGroups(Array.isArray(res?.data) ? res.data : []);
+        setGroups(Array.isArray(res?.data) ? res.data : []);
+        setError('');
       })
-      .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    fetchSchedules();
+  }, [fetchSchedules]);
+
+  useRefetchOnFocus(fetchSchedules);
 
   const query = search.trim().toLowerCase();
 
@@ -70,7 +70,7 @@ export default function Schedule() {
           <a href={api.getSchedulePdfUrl()} target="_blank" rel="noreferrer">
             <Button variant="primary">
               <Download className="h-4 w-4" />
-              Unduh jadwal (PDF)
+              Unduh Jadwal
             </Button>
           </a>
         </div>

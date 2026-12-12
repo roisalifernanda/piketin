@@ -5,6 +5,7 @@ async function request(path, options = {}) {
 
   const response = await fetch(`${API_BASE}${path}`, {
     credentials: 'include',
+    cache: 'no-store',
     headers: {
       Accept: 'application/json',
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
@@ -66,16 +67,17 @@ export const api = {
   deleteStudent: (id) => request(`/admin/students/${id}`, { method: 'DELETE' }),
 
   // Admin Duty Logs
-  getAdminHistory: ({ month = '', year = '', search = '', page = 1 } = {}) => {
+  getAdminHistory: ({ date = '', month = '', year = '', search = '', page = 1 } = {}) => {
     const params = new URLSearchParams();
+    if (date) params.set('date', date);
     if (month) params.set('month', month);
     if (year) params.set('year', year);
     if (search) params.set('search', search);
     params.set('page', String(page));
     return request(`/admin/duty-logs?${params.toString()}`);
   },
+  getAdminReminders: () => request('/admin/duty-logs/reminders'),
   updateDutyLog: (id, payload) => request(`/admin/duty-logs/${id}`, { method: 'PUT', body: payload }),
-  generateTodayLogs: () => request('/admin/duty-logs/generate-today', { method: 'POST' }),
 
   // Admin Announcements
   getAdminAnnouncements: () => request('/admin/announcements'),
@@ -87,6 +89,7 @@ export const api = {
   getSettings: () => request('/admin/settings'),
   updateProfile: (payload) => request('/admin/settings/profile', { method: 'PUT', body: payload }),
   updateClassSetting: (payload) => request('/admin/settings/class', { method: 'PUT', body: payload }),
+  updateOrganization: (members) => request('/admin/settings/organization', { method: 'PUT', body: { members } }),
   createAboutItem: (payload) => request('/admin/about-items', { method: 'POST', body: payload }),
   updateAboutItem: (id, payload) => request(`/admin/about-items/${id}`, { method: 'PUT', body: payload }),
   deleteAboutItem: (id) => request(`/admin/about-items/${id}`, { method: 'DELETE' }),

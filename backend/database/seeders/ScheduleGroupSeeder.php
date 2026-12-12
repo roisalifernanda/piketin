@@ -5,7 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-// DATA DEMO: kelompok jadwal piket contoh, Senin sampai Sabtu.
+// DATA DEMO: 5 kelompok piket Senin sampai Jumat, masing-masing 1 Ketua dan 4 Anggota.
 class ScheduleGroupSeeder extends Seeder
 {
     public function run(): void
@@ -13,28 +13,29 @@ class ScheduleGroupSeeder extends Seeder
         $students = DB::table('students')->pluck('id', 'absent_number');
 
         $days = [
-            ['day' => 'Senin', 'absent' => 1, 'job' => 'Menyapu lantai'],
-            ['day' => 'Selasa', 'absent' => 2, 'job' => 'Mengepel lantai'],
-            ['day' => 'Rabu', 'absent' => 3, 'job' => 'Membuang sampah'],
-            ['day' => 'Kamis', 'absent' => 4, 'job' => 'Merapikan meja'],
-            ['day' => 'Jumat', 'absent' => 5, 'job' => 'Menghapus papan tulis'],
-            ['day' => 'Sabtu', 'absent' => 6, 'job' => 'Menyiram tanaman'],
+            'Senin' => [1, 2, 3, 4, 5],
+            'Selasa' => [6, 7, 8, 9, 10],
+            'Rabu' => [11, 12, 13, 14, 15],
+            'Kamis' => [16, 17, 18, 19, 20],
+            'Jumat' => [21, 22, 23, 24, 25],
         ];
 
-        foreach ($days as $item) {
+        foreach ($days as $day => $absents) {
             $groupId = DB::table('schedule_groups')->insertGetId([
-                'day' => $item['day'],
-                'group_name' => 'Kelompok '.$item['day'],
+                'day' => $day,
+                'group_name' => 'Kelompok '.$day,
                 'duty_time' => '07:00:00',
                 'status' => 'Aktif',
             ]);
 
-            if (isset($students[$item['absent']])) {
-                DB::table('schedule_members')->insert([
-                    'schedule_group_id' => $groupId,
-                    'student_id' => $students[$item['absent']],
-                    'job' => $item['job'],
-                ]);
+            foreach ($absents as $idx => $absent) {
+                if (isset($students[$absent])) {
+                    DB::table('schedule_members')->insert([
+                        'schedule_group_id' => $groupId,
+                        'student_id' => $students[$absent],
+                        'role' => $idx === 0 ? 'Ketua' : 'Anggota',
+                    ]);
+                }
             }
         }
     }

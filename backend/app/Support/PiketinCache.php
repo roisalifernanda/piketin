@@ -10,7 +10,7 @@ class PiketinCache
     public const ANNOUNCEMENTS_KEY = 'piketin:public:announcements';
     public const ABOUT_KEY = 'piketin:public:about';
     public const HISTORY_VERSION_KEY = 'piketin:public:history_version';
-    public const TTL_SECONDS = 300;
+    public const TTL_SECONDS = 60;
 
     public static function clearSchedules(): void
     {
@@ -29,7 +29,8 @@ class PiketinCache
 
     public static function clearHistory(): void
     {
-        Cache::increment(self::HISTORY_VERSION_KEY);
+        $version = (int) Cache::get(self::HISTORY_VERSION_KEY, 1);
+        Cache::forever(self::HISTORY_VERSION_KEY, $version + 1);
     }
 
     public static function historyKey(?string $month, ?string $year, int $page): string

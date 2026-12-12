@@ -1,24 +1,52 @@
-import { motion, useReducedMotion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
 
-export function MaskReveal({ children, className = '' }) {
+export function MaskReveal({ children, underline = false, align = 'left', className = '' }) {
   const reduced = useReducedMotion();
+  const wrapperRef = useRef(null);
+  const [revealed, setRevealed] = useState(false);
+  const isCenter = align === 'center';
 
-  if (reduced) {
-    return <h2 className={className}>{children}</h2>;
-  }
+  useEffect(() => {
+    if (reduced || revealed) return;
+    const el = wrapperRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
 
-  return (
-    <div className="overflow-hidden">
-      <motion.h2
-        initial={{ y: '100%', opacity: 0 }}
-        whileInView={{ y: '0%', opacity: 1 }}
-        viewport={{ once: true, amount: 0.4 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className={className}
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setRevealed(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.05 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [reduced, revealed]);
+
+  const heading = (
+    <div ref={wrapperRef} className="overflow-hidden">
+      <h2
+        className={`${isCenter ? 'text-center' : ''} ${
+          revealed && !reduced ? 'mask-reveal-active' : ''
+        } ${className}`}
       >
         {children}
-      </motion.h2>
+      </h2>
+    </div>
+  );
+
+  if (!underline) return heading;
+
+  return (
+    <div className={isCenter ? 'flex flex-col items-center text-center' : 'text-left'}>
+      {heading}
+      <span
+        aria-hidden="true"
+        className={`mt-2.5 block h-1.5 w-16 rounded-full bg-loud ${isCenter ? 'mx-auto' : ''}`}
+      />
     </div>
   );
 }

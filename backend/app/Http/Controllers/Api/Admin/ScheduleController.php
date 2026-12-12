@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Jobs\GenerateSchedulePdfJob;
-use App\Models\DutyLog;
 use App\Models\ScheduleGroup;
 use App\Models\ScheduleMember;
 use App\Models\Student;
@@ -20,8 +19,8 @@ class ScheduleController extends Controller
         $day = $request->query('day');
         $page = max(1, (int) $request->query('page', 1));
 
-        if ($day && $day !== 'Semua' && ! in_array($day, ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], true)) {
-            return response()->json(['message' => 'Hari tidak valid.'], 422);
+        if ($day && $day !== 'Semua' && ! in_array($day, ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'], true)) {
+            return response()->json(['message' => 'Hari piket hanya Senin sampai Jumat.'], 422);
         }
 
         $query = ScheduleMember::query()
@@ -31,7 +30,7 @@ class ScheduleController extends Controller
                 'schedule_members.id',
                 'schedule_members.schedule_group_id',
                 'schedule_members.student_id',
-                'schedule_members.job',
+                'schedule_members.role',
                 'schedule_groups.day',
                 'schedule_groups.group_name',
                 'schedule_groups.duty_time',
@@ -40,6 +39,7 @@ class ScheduleController extends Controller
                 'students.absent_number'
             )
             ->orderByRaw(str_replace('day', 'schedule_groups.day', ScheduleGroup::DAY_ORDER_SQL))
+            ->orderByRaw("CASE schedule_members.role WHEN 'Ketua' THEN 1 ELSE 2 END")
             ->orderBy('students.absent_number');
 
         if ($day && $day !== 'Semua') {
@@ -58,7 +58,7 @@ class ScheduleController extends Controller
             'student_id' => $row->student_id,
             'student_name' => $row->student_name,
             'absent_number' => $row->absent_number,
-            'job' => $row->job,
+            'role' => $row->role,
         ])->values()->all();
 
         return response()->json([
@@ -77,10 +77,13 @@ class ScheduleController extends Controller
         $day = $request->query('day');
 
         $currentGroup = $day
-            ? ScheduleGroup::where('day', $day)->with('members.student:id,absent_number,name')->first()
+            ? ScheduleGroup::where('day', $day)->with(['members' => function ($q) {
+                $q->with('student:id,absent_number,name')
+                    ->orderByRaw("CASE role WHEN 'Ketua' THEN 1 ELSE 2 END")
+                    ->orderBy('id');
+            }])->first()
             : null;
 
-        // Students not in any group, OR already in the currently edited day's group.
         $availableStudents = Student::query()
             ->where('status', 'Aktif')
             ->where(function ($q) use ($currentGroup) {
@@ -91,16 +94,6 @@ class ScheduleController extends Controller
             })
             ->orderBy('absent_number')
             ->get(['id', 'absent_number', 'name', 'gender']);
-
-        $jobSuggestions = ScheduleMember::query()
-            ->select('job')
-            ->distinct()
-            ->pluck('job')
-            ->merge(DutyLog::query()->select('task')->distinct()->pluck('task'))
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
 
         return response()->json([
             'data' => [
@@ -115,11 +108,10 @@ class ScheduleController extends Controller
                         'student_id' => $m->student_id,
                         'student_name' => $m->student?->name,
                         'absent_number' => $m->student?->absent_number,
-                        'job' => $m->job,
+                        'role' => $m->role,
                     ])->values()->all(),
                 ] : null,
                 'available_students' => $availableStudents,
-                'job_suggestions' => $jobSuggestions,
             ],
         ]);
     }
@@ -127,19 +119,27 @@ class ScheduleController extends Controller
     public function saveGroup(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'day' => ['required', 'in:Senin,Selasa,Rabu,Kamis,Jumat,Sabtu'],
+            'day' => ['required', 'in:Senin,Selasa,Rabu,Kamis,Jumat'],
             'group_name' => ['nullable', 'string', 'max:100'],
             'duty_time' => ['required', 'regex:/^\d{2}:\d{2}(:\d{2})?$/'],
             'status' => ['required', 'in:Aktif,Nonaktif'],
             'members' => ['required', 'array', 'min:1'],
             'members.*.student_id' => ['required', 'integer', 'exists:students,id'],
-            'members.*.job' => ['required', 'string', 'max:255'],
+            'members.*.role' => ['required', 'in:Ketua,Anggota'],
         ], [
+            'day.in' => 'Hari piket hanya Senin sampai Jumat.',
             'members.required' => 'Minimal pilih 1 anggota untuk kelompok.',
             'members.min' => 'Minimal pilih 1 anggota untuk kelompok.',
             'members.*.student_id.required' => 'Siswa wajib dipilih.',
-            'members.*.job.required' => 'Job anggota wajib diisi.',
+            'members.*.role.in' => 'Jabatan harus Ketua atau Anggota.',
         ]);
+
+        $ketuaCount = collect($validated['members'])->where('role', 'Ketua')->count();
+        if ($ketuaCount !== 1) {
+            return response()->json([
+                'message' => 'Setiap kelompok harus memiliki tepat 1 Ketua.',
+            ], 422);
+        }
 
         $studentIds = collect($validated['members'])->pluck('student_id')->map(fn ($id) => (int) $id);
         if ($studentIds->duplicates()->isNotEmpty()) {
@@ -164,7 +164,7 @@ class ScheduleController extends Controller
             $group = ScheduleGroup::updateOrCreate(
                 ['day' => $validated['day']],
                 [
-                    'group_name' => trim((string) ($validated['group_name'] ?: '')) ?: 'Kelompok '.$validated['day'],
+                    'group_name' => trim((string) ($validated['group_name'] ?? '')) ?: 'Kelompok '.$validated['day'],
                     'duty_time' => strlen($validated['duty_time']) === 5 ? $validated['duty_time'].':00' : $validated['duty_time'],
                     'status' => $validated['status'],
                 ]
@@ -175,7 +175,7 @@ class ScheduleController extends Controller
             foreach ($validated['members'] as $member) {
                 $group->members()->create([
                     'student_id' => (int) $member['student_id'],
-                    'job' => trim($member['job']),
+                    'role' => $member['role'],
                 ]);
             }
 
@@ -193,6 +193,12 @@ class ScheduleController extends Controller
 
     public function destroyMember(ScheduleMember $member): JsonResponse
     {
+        if ($member->role === 'Ketua') {
+            return response()->json([
+                'message' => 'Ketua kelompok tidak bisa dihapus langsung. Ubah kelompok untuk mengganti Ketua terlebih dahulu.',
+            ], 422);
+        }
+
         $member->delete();
 
         PiketinCache::clearSchedules();

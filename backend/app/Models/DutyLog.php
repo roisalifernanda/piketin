@@ -12,7 +12,7 @@ class DutyLog extends Model
     protected $fillable = [
         'student_id',
         'duty_date',
-        'task',
+        'role',
         'status',
         'note',
     ];

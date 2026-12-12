@@ -41,6 +41,8 @@ class StudentController extends Controller
             'status' => $validated['status'] ?? 'Aktif',
         ]);
 
+        PiketinCache::clearSchedules();
+
         return response()->json([
             'message' => 'Siswa berhasil ditambahkan.',
             'data' => $student,

@@ -46,7 +46,7 @@ function StudentSearchSelect({ value, students, takenIds, onChange }) {
             autoFocus
             className="mb-2 w-full rounded-lg border border-main-deep bg-main px-2.5 py-1.5 text-xs text-paper placeholder:text-paper/45 focus:outline-none focus:ring-2 focus:ring-loud"
           />
-          <div className="max-h-44 overflow-y-auto space-y-1">
+          <div className="max-h-44 space-y-1 overflow-y-auto">
             {options.length === 0 ? (
               <p className="px-2 py-2 text-xs text-paper/60">Tidak ada siswa tersedia.</p>
             ) : (
@@ -85,10 +85,9 @@ export default function ScheduleForm() {
   const [groupName, setGroupName] = useState(`Kelompok ${paramDay || 'Senin'}`);
   const [dutyTime, setDutyTime] = useState('07:00');
   const [status, setStatus] = useState('Aktif');
-  const [members, setMembers] = useState([{ student_id: '', job: '' }]);
+  const [members, setMembers] = useState([{ student_id: '', role: 'Ketua' }]);
 
   const [availableStudents, setAvailableStudents] = useState([]);
-  const [jobSuggestions, setJobSuggestions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -100,21 +99,20 @@ export default function ScheduleForm() {
         if (!active) return;
         const d = res?.data;
         setAvailableStudents(d?.available_students ?? []);
-        setJobSuggestions(d?.job_suggestions ?? []);
         if (d?.group) {
           setGroupName(d.group.group_name);
           setDutyTime(d.group.duty_time);
           setStatus(d.group.status);
           setMembers(
             d.group.members.length > 0
-              ? d.group.members.map((m) => ({ student_id: String(m.student_id), job: m.job }))
-              : [{ student_id: '', job: '' }]
+              ? d.group.members.map((m) => ({ student_id: String(m.student_id), role: m.role }))
+              : [{ student_id: '', role: 'Ketua' }]
           );
         } else {
           setGroupName(`Kelompok ${day}`);
           setDutyTime('07:00');
           setStatus('Aktif');
-          setMembers([{ student_id: '', job: '' }]);
+          setMembers([{ student_id: '', role: 'Ketua' }]);
         }
         setError('');
       })
@@ -138,7 +136,7 @@ export default function ScheduleForm() {
   };
 
   const addMemberRow = () => {
-    setMembers((prev) => [...prev, { student_id: '', job: '' }]);
+    setMembers((prev) => [...prev, { student_id: '', role: 'Anggota' }]);
   };
 
   const removeMemberRow = (idx) => {
@@ -153,13 +151,15 @@ export default function ScheduleForm() {
     e.preventDefault();
     setError('');
 
-    const validMembers = members.filter((m) => m.student_id && m.job.trim());
-    if (validMembers.length === 0) {
-      setError('Tambahkan minimal 1 anggota lengkap dengan siswa dan job.');
+    const validMembers = members.filter((m) => m.student_id && m.role);
+    if (validMembers.length === 0 || validMembers.length !== members.length) {
+      setError('Pastikan semua baris anggota sudah memilih siswa.');
       return;
     }
-    if (validMembers.length !== members.length) {
-      setError('Pastikan semua baris anggota sudah memilih siswa dan mengisi job.');
+
+    const ketuaCount = validMembers.filter((m) => m.role === 'Ketua').length;
+    if (ketuaCount !== 1) {
+      setError('Setiap kelompok harus memiliki tepat 1 Ketua.');
       return;
     }
 
@@ -172,7 +172,7 @@ export default function ScheduleForm() {
         status,
         members: validMembers.map((m) => ({
           student_id: Number(m.student_id),
-          job: m.job.trim(),
+          role: m.role,
         })),
       });
       navigate('/admin/jadwal');
@@ -185,16 +185,14 @@ export default function ScheduleForm() {
 
   return (
     <div className="page-fade space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <Link to="/admin/jadwal" className="mb-2 inline-flex items-center gap-1.5 text-xs font-bold text-loud hover:underline">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Kembali ke daftar jadwal
-          </Link>
-          <h1 className="text-2xl font-bold text-paper">
-            {isEdit ? `Ubah Jadwal Kelompok ${day}` : 'Tambah / Atur Jadwal Kelompok'}
-          </h1>
-        </div>
+      <div>
+        <Link to="/admin/jadwal" className="mb-2 inline-flex items-center gap-1.5 text-xs font-bold text-loud hover:underline">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Kembali ke daftar jadwal
+        </Link>
+        <h1 className="text-2xl font-bold text-paper">
+          {isEdit ? `Ubah Jadwal Kelompok ${day}` : 'Tambah / Atur Jadwal Kelompok'}
+        </h1>
       </div>
 
       {loading ? (
@@ -250,7 +248,7 @@ export default function ScheduleForm() {
                 <div>
                   <h2 className="text-lg font-bold text-paper">Daftar Anggota Kelompok</h2>
                   <p className="text-xs text-paper/70">
-                    Dropdown hanya menampilkan siswa yang belum masuk kelompok hari lain.
+                    Pilih tepat 1 Ketua dan sisanya Anggota. Siswa di hari lain tidak ditampilkan.
                   </p>
                 </div>
                 <Button variant="secondary" onClick={addMemberRow}>
@@ -259,19 +257,13 @@ export default function ScheduleForm() {
                 </Button>
               </div>
 
-              <datalist id="job-suggestions">
-                {jobSuggestions.map((job) => (
-                  <option key={job} value={job} />
-                ))}
-              </datalist>
-
               <div className="space-y-3">
                 {members.map((row, idx) => (
                   <div
                     key={idx}
                     className="grid items-end gap-3 rounded-2xl border-2 border-main-deep bg-main p-4 sm:grid-cols-12"
                   >
-                    <div className="sm:col-span-5">
+                    <div className="sm:col-span-6">
                       <label className="mb-1.5 block text-xs font-semibold text-paper">
                         Siswa
                       </label>
@@ -283,16 +275,16 @@ export default function ScheduleForm() {
                       />
                     </div>
 
-                    <div className="sm:col-span-5">
-                      <Input
-                        id={`job-${idx}`}
-                        label="Job / Tugas"
-                        list="job-suggestions"
-                        value={row.job}
-                        onChange={(e) => updateMemberRow(idx, 'job', e.target.value)}
-                        placeholder="Ketik tugas (mis. Menyapu lantai)"
-                        required
-                      />
+                    <div className="sm:col-span-4">
+                      <Select
+                        id={`role-${idx}`}
+                        label="Jabatan"
+                        value={row.role}
+                        onChange={(e) => updateMemberRow(idx, 'role', e.target.value)}
+                      >
+                        <option value="Ketua">Ketua</option>
+                        <option value="Anggota">Anggota</option>
+                      </Select>
                     </div>
 
                     <div className="sm:col-span-2">
